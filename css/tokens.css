@@ -1,0 +1,116 @@
+/* tokens.css — every color, font, radius and spacing value lives here.
+   Palette: Mohamed's LightMode/DarkMode sheets (accent #fd105e, iOS grays).
+   Fonts: Telegraf (display + body), Times New Roman (serif accents). */
+
+@font-face {
+  font-family: "Telegraf";
+  src: url("../fonts/telegraf-400.otf") format("opentype");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Telegraf";
+  src: url("../fonts/telegraf-200.otf") format("opentype");
+  font-weight: 200;
+}
+@font-face {
+  font-family: "Telegraf";
+  src: url("../fonts/telegraf-800.otf") format("opentype");
+  font-weight: 800;
+}
+@font-face {
+  font-family: "Times";
+  src: url("../fonts/times.ttf") format("truetype");
+  font-weight: 400;
+}
+
+:root {
+  --font-display: "Telegraf", system-ui, sans-serif;
+  --font-body: "Telegraf", system-ui, sans-serif;
+  --font-serif: "Times", "Times New Roman", serif;
+
+  --weight-display: 800;
+  --weight-regular: 400;
+  --weight-light: 200;
+
+  /* shared */
+  --color-accent: #fd105e;
+  --color-accent-soft: rgb(253 16 94 / 14%);
+  --color-muted: #8e8e93;
+  --color-success: #30d158;
+  --color-warning: #ffd60a;
+  --color-danger: #fd105e;
+
+  --radius-lg: 32px;
+  --radius-md: 24px;
+  --radius-sm: 16px;
+  --radius-pill: 999px;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 48px;
+
+  --nav-height: 72px;
+  --content-width: 1080px;
+
+  --transition: 0.3s ease;
+}
+
+/* Dark (default) — DarkMode.pdf: #000000, #1c1c1e-adjacent #333333,
+   #e4e4e4, #d1d1d6, #8e8e93, accent #fd105e */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-surface-2: #333333;
+  --color-text: #e4e4e4;
+  --color-text-2: #d1d1d6;
+  --color-hairline: rgb(255 255 255 / 10%);
+  --color-on-accent: #ffffff;
+
+  --glass-bg: color-mix(in oklch, rgb(255 255 255 / 8%) 72%, transparent);
+  --glass-shadow:
+    inset 0 1px 0 color-mix(in oklch, rgb(255 255 255 / 12%) 65%, transparent),
+    inset 0 0 0 0.06rem color-mix(in oklch, rgb(255 255 255 / 6%) 55%, transparent);
+
+  --block-a: #fd105e;
+  --block-b: #ff5c8a;
+  --block-c: #8e8e93;
+  --block-d: #d1d1d6;
+  --block-e: #7a2d47;
+  --on-block-a: #ffffff;
+  --on-block-b: #ffffff;
+  --on-block-c: #ffffff;
+  --on-block-d: #1c1c1e;
+  --on-block-e: #ffffff;
+}
+
+/* Light — LightMode.pdf: #f2f2f7, #ffffff, #e5e5ea, #1c1c1e, #8e8e93, accent #fd105e */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f2f2f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #e5e5ea;
+  --color-text: #1c1c1e;
+  --color-text-2: #333333;
+  --color-hairline: rgb(0 0 0 / 8%);
+  --color-on-accent: #ffffff;
+
+  --glass-bg: color-mix(in oklch, rgb(255 255 255 / 65%) 72%, transparent);
+  --glass-shadow:
+    inset 0 1px 0 color-mix(in oklch, rgb(255 255 255 / 80%) 65%, transparent),
+    inset 0 0 0 0.06rem color-mix(in oklch, rgb(0 0 0 / 5%) 55%, transparent);
+
+  --block-a: #fd105e;
+  --block-b: #ff5c8a;
+  --block-c: #8e8e93;
+  --block-d: #d1d1d6;
+  --block-e: #ffd3df;
+  --on-block-a: #ffffff;
+  --on-block-b: #ffffff;
+  --on-block-c: #ffffff;
+  --on-block-d: #1c1c1e;
+  --on-block-e: #1c1c1e;
+}

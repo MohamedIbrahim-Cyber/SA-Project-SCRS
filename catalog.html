@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SCRS — Catalog</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23fd105e'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <div id="nav"></div>
+
+    <main class="page page-wide">
+      <h1 class="page-title rise">Course catalog</h1>
+      <p class="page-sub rise" style="--delay:.05s" id="count"></p>
+
+      <div class="stack rise" style="--delay:.1s;margin-bottom:24px">
+        <div class="searchbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
+          </svg>
+          <input id="q" type="text" placeholder="Search by code, title or instructor…" />
+        </div>
+        <div class="row">
+          <div class="chips" id="dept-chips"></div>
+          <div class="chips" id="level-chips"></div>
+          <div class="chips" id="day-chips"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-2" id="grid"></div>
+
+      <div id="foot"></div>
+    </main>
+
+    <script type="module" src="js/ui/catalog.js"></script>
+  </body>
+</html>
