@@ -1,0 +1,853 @@
+/* style.css - the one and only stylesheet.
+   Colors used everywhere:
+     pink (accent)   #fd105e
+     page background #000000     card background #1c1c1e     lighter gray #333333
+     text            #e4e4e4     muted text      #8e8e93
+     green           #30d158     yellow          #ffd60a
+   The look (glass menu bar, rounded pills, sliding login panel) comes
+   from the templates you shared. */
+
+
+/* ===== 1. Fonts ===== */
+/* @font-face teaches the browser a font that lives in the fonts folder. */
+@font-face {
+  font-family: "Telegraf";
+  src: url("../fonts/telegraf-400.otf");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Telegraf";
+  src: url("../fonts/telegraf-800.otf");
+  font-weight: 800;
+}
+@font-face {
+  font-family: "TimesNR";
+  src: url("../fonts/times.ttf");
+}
+
+
+/* ===== 2. Basics for the whole page ===== */
+* {
+  box-sizing: border-box; /* padding is counted inside the width */
+}
+
+body {
+  margin: 0;
+  background: #000000;
+  color: #e4e4e4;
+  font-family: "Telegraf", Arial, sans-serif;
+  line-height: 1.45;
+}
+
+h1, h2, h3 {
+  margin: 0;
+  font-weight: 800;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* The centered content area under the menu bar. */
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 110px 24px 48px 24px; /* top, right, bottom, left */
+}
+
+.page-title {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+
+.page-sub {
+  color: #8e8e93;
+  margin-bottom: 32px;
+}
+
+.section-title {
+  font-size: 18px;
+  margin: 32px 0 16px 0;
+}
+
+
+/* ===== 3. Small helper classes ===== */
+.muted {
+  color: #8e8e93;
+}
+.small {
+  font-size: 13px;
+}
+.right {
+  text-align: right;
+  white-space: nowrap;
+}
+.note {
+  font-family: "TimesNR", "Times New Roman", serif;
+  font-style: italic;
+  color: #8e8e93;
+}
+
+/* A column of boxes with a gap between them. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A line of items side by side. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.row.between {
+  justify-content: space-between;
+}
+
+.empty {
+  padding: 40px 24px;
+  text-align: center;
+  color: #8e8e93;
+}
+
+
+/* ===== 4. Menu bar (nav) - the glass pill from your nav template ===== */
+.nav {
+  position: fixed; /* stays at the top while scrolling */
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 70px;
+  padding: 0 16px 0 24px;
+  border-radius: 999px;
+  background: rgba(60, 60, 60, 0.55);
+  backdrop-filter: blur(16px); /* this blur is the "glass" effect */
+}
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.nav-logo .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fd105e;
+}
+
+.nav-links {
+  display: flex;
+  gap: 4px;
+  margin: 0 auto; /* auto margins push the links to the middle */
+}
+
+.nav-links a {
+  padding: 10px 18px;
+  border-radius: 999px;
+  color: #d1d1d6;
+  opacity: 0.75;
+}
+
+.nav-links a:hover {
+  opacity: 1;
+}
+
+.nav-links a.active {
+  opacity: 1;
+  background: #333333;
+}
+
+.nav-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fd105e;
+  color: #ffffff;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar.big {
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+}
+
+
+/* ===== 5. Buttons ===== */
+.btn {
+  display: inline-block;
+  height: 48px;
+  padding: 0 26px;
+  border: none;
+  border-radius: 999px;
+  background: #fd105e;
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn:hover {
+  opacity: 0.85;
+}
+
+.btn-sm {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
+  line-height: 38px;
+}
+
+/* Outline button (for destructive actions like Drop and Delete). */
+.btn-danger {
+  background: transparent;
+  color: #fd105e;
+  border: 1px solid #fd105e;
+}
+
+.btn-quiet {
+  background: #333333;
+  color: #e4e4e4;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: #e4e4e4;
+  border: 1px solid #444444;
+}
+
+
+/* ===== 6. Cards ===== */
+.card {
+  background: #1c1c1e;
+  border: 1px solid #2c2c2e;
+  border-radius: 24px;
+  padding: 24px;
+}
+
+/* Rows of cards: flex-wrap lets cards drop to the next line when the
+   screen is too narrow. */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.grid-2 > * {
+  width: calc(50% - 8px); /* two per line */
+}
+.grid-3 > * {
+  width: calc(33.3% - 11px); /* three per line */
+}
+
+.course-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.course-card:hover {
+  border-color: #fd105e;
+}
+
+.course-card .code,
+.detail-head .code {
+  font-family: "TimesNR", "Times New Roman", serif;
+  font-style: italic;
+  color: #fd105e;
+}
+
+.course-card h3 {
+  font-size: 19px;
+}
+
+.course-card .meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #8e8e93;
+  font-size: 14px;
+}
+
+.foot-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #2c2c2e;
+}
+
+
+/* ===== 7. Badges and filter buttons (chips) ===== */
+.badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: #333333;
+  color: #d1d1d6;
+}
+.badge-accent {
+  background: #3a0a1a;
+  color: #fd105e;
+}
+.badge-success {
+  background: #0f3a1c;
+  color: #30d158;
+}
+.badge-warn {
+  background: #3d3505;
+  color: #ffd60a;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid #444444;
+  background: transparent;
+  color: #d1d1d6;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.chip:hover {
+  border-color: #fd105e;
+}
+
+.chip.on {
+  background: #fd105e;
+  border-color: #fd105e;
+  color: #ffffff;
+}
+
+
+/* ===== 8. Forms ===== */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 13px;
+  color: #8e8e93;
+  text-transform: uppercase;
+}
+
+.input,
+.select {
+  width: 100%;
+  height: 50px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid #444444;
+  background: #333333;
+  color: #e4e4e4;
+  outline: none;
+}
+
+.input:focus,
+.select:focus {
+  border-color: #fd105e;
+}
+
+.input.narrow {
+  width: 92px;
+}
+
+textarea.input {
+  height: auto;
+  padding: 14px 18px;
+  border-radius: 24px;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.form-row > * {
+  flex: 1 1 160px; /* each box grows, but is at least 160px wide */
+}
+
+
+/* ===== 9. Search bar - from your Hero template ===== */
+.searchbar {
+  position: relative; /* so the magnifier icon can sit inside it */
+}
+
+.searchbar svg {
+  position: absolute;
+  top: 17px;
+  left: 18px;
+  width: 20px;
+  height: 20px;
+  color: #8e8e93;
+}
+
+.searchbar input {
+  width: 100%;
+  height: 54px;
+  padding: 0 18px 0 50px;
+  border-radius: 999px;
+  border: 1px solid #444444;
+  background: rgba(60, 60, 60, 0.55);
+  color: #e4e4e4;
+  font-size: 16px;
+  outline: none;
+}
+
+.searchbar input:focus {
+  border-color: #fd105e;
+}
+
+
+/* ===== 10. Tables ===== */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  text-align: left;
+  font-weight: 400;
+  font-size: 13px;
+  color: #8e8e93;
+  text-transform: uppercase;
+  padding: 10px 14px;
+  border-bottom: 1px solid #2c2c2e;
+}
+
+.table td {
+  padding: 14px;
+  border-bottom: 1px solid #2c2c2e;
+}
+
+
+/* ===== 11. Messages and pop-ups ===== */
+.banner {
+  padding: 16px 20px;
+  border-radius: 16px;
+}
+.banner-error {
+  background: #3a0a1a;
+  color: #fd105e;
+}
+.banner-ok {
+  background: #0f3a1c;
+  color: #30d158;
+}
+
+.result-box {
+  margin-top: 12px;
+}
+
+/* The small pop-up (toast) at the bottom of the screen. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%); /* moves it left by half its own width = centered */
+  max-width: 480px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  background: #1c1c1e;
+  border: 1px solid #444444;
+  z-index: 90;
+}
+.toast.ok {
+  border-color: #30d158;
+}
+.toast.err {
+  border-color: #fd105e;
+}
+
+
+/* ===== 12. Profile page ===== */
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat .value {
+  font-size: 34px;
+  font-weight: 800;
+  color: #fd105e;
+}
+.stat .label {
+  font-size: 13px;
+  color: #8e8e93;
+  text-transform: uppercase;
+}
+
+.progress {
+  height: 10px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: #333333;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: #fd105e;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid #2c2c2e;
+}
+.list-row .grow {
+  flex: 1;
+}
+.list-row .t {
+  font-weight: 800;
+}
+.list-row .s {
+  font-size: 13px;
+  color: #8e8e93;
+}
+
+
+/* ===== 13. Course details page ===== */
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.detail-head h1 {
+  font-size: 34px;
+}
+
+.meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.meta-grid .cell {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #1c1c1e;
+  border: 1px solid #2c2c2e;
+}
+.meta-grid .k {
+  font-size: 12px;
+  color: #8e8e93;
+  text-transform: uppercase;
+}
+
+
+/* ===== 14. Weekly timetable ===== */
+.tt-wrap {
+  overflow-x: auto; /* scroll sideways on small screens */
+  border-radius: 24px;
+  border: 1px solid #2c2c2e;
+  background: #1c1c1e;
+}
+
+.tt {
+  width: 100%;
+  min-width: 800px;
+  table-layout: fixed; /* all day columns get the same width */
+  border-collapse: collapse;
+}
+
+.tt th {
+  padding: 14px 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #8e8e93;
+  text-transform: uppercase;
+  border-bottom: 1px solid #2c2c2e;
+}
+
+.tt td {
+  height: 52px;
+  padding: 4px 8px;
+  text-align: center;
+  font-size: 13px;
+  border-top: 1px solid #2c2c2e;
+  border-left: 1px solid #2c2c2e;
+}
+
+.tt .time-cell {
+  width: 80px;
+  border-left: none;
+  color: #8e8e93;
+  font-size: 12px;
+  text-align: right;
+}
+
+/* The colors of the course blocks. */
+.color-a { background: #fd105e; color: #ffffff; }
+.color-b { background: #ff5c8a; color: #ffffff; }
+.color-c { background: #8e8e93; color: #ffffff; }
+.color-d { background: #d1d1d6; color: #1c1c1e; }
+.color-e { background: #7a2d47; color: #ffffff; }
+
+
+/* ===== 15. Admin tabs ===== */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: #1c1c1e;
+  border: 1px solid #2c2c2e;
+}
+.tabs button {
+  border: none;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: transparent;
+  color: #8e8e93;
+  cursor: pointer;
+}
+.tabs button.on {
+  background: #fd105e;
+  color: #ffffff;
+}
+
+
+/* ===== 16. Footer - from your Footer template ===== */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 48px;
+  padding: 24px 32px;
+  border-radius: 32px;
+  background: rgba(60, 60, 60, 0.55);
+  color: #8e8e93;
+  font-size: 14px;
+}
+.foot b {
+  color: #d1d1d6;
+}
+
+
+/* ===== 17. Login / sign-up page - the sliding panel from your Sign-up template ===== */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.auth-card {
+  position: relative;
+  overflow: hidden;
+  width: 680px;
+  max-width: 100%;
+  min-height: 480px;
+  border-radius: 32px;
+  background: #1c1c1e;
+  border: 1px solid #2c2c2e;
+}
+
+/* The pink panel. It sits on the left half and slides to the right half
+   when the card has the class "flipped". */
+.panel-bg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  z-index: 2;
+  background: #fd105e;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px;
+  transition: transform 0.6s ease-in-out; /* makes the move smooth */
+}
+.auth-card.flipped .panel-bg {
+  transform: translateX(100%);
+}
+
+.panel-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.panel-bg h2 {
+  font-size: 26px;
+}
+.panel-bg p {
+  font-size: 14px;
+  max-width: 220px;
+}
+.panel-bg .btn {
+  background: transparent;
+  border: 1px solid #ffffff;
+}
+.panel-bg .btn:hover {
+  background: #ffffff;
+  color: #fd105e;
+  opacity: 1;
+}
+
+/* Show only the text that fits the current side. */
+#panel-to-login {
+  display: none;
+}
+.auth-card.flipped #panel-to-login {
+  display: flex;
+}
+.auth-card.flipped #panel-to-register {
+  display: none;
+}
+
+/* The two forms. Login is on the right, sign-up on the left. */
+.auth-form {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px;
+}
+.auth-form.login {
+  left: 50%;
+}
+.auth-form.register {
+  left: 0;
+}
+.auth-form h2 {
+  font-size: 24px;
+}
+.auth-form form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Hide the form that is not on screen. */
+.auth-card:not(.flipped) .auth-form.register,
+.auth-card.flipped .auth-form.login {
+  visibility: hidden;
+}
+
+.auth-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 48px);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(60, 60, 60, 0.55);
+  color: #8e8e93;
+  font-size: 13px;
+  text-align: center;
+}
+.auth-hint b {
+  color: #d1d1d6;
+}
+
+
+/* ===== 18. Small screens (phones) ===== */
+@media (max-width: 700px) {
+  .grid-2 > *,
+  .grid-3 > * {
+    width: 100%; /* one card per line */
+  }
+  .auth-page {
+    flex-direction: column;
+  }
+  .auth-hint {
+    position: static;
+    transform: none;
+    margin-top: 16px;
+    border-radius: 24px;
+  }
+  .nav {
+    left: 10px;
+    right: 10px;
+    top: 10px;
+  }
+  .nav-links a {
+    padding: 10px 10px;
+    font-size: 14px;
+  }
+  .nav-logo {
+    display: none;
+  }
+  .auth-card {
+    min-height: 620px;
+  }
+  .panel-bg {
+    width: 100%;
+    height: 30%;
+    bottom: auto;
+  }
+  .auth-card.flipped .panel-bg {
+    transform: translateY(233%);
+  }
+  .auth-form {
+    width: 100%;
+    height: 70%;
+    top: auto;
+    bottom: 0;
+    left: 0 !important;
+  }
+  .auth-card.flipped .auth-form.register {
+    top: 0;
+    bottom: auto;
+  }
+}

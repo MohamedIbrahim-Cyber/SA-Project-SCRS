@@ -1,276 +1,448 @@
-// validation.js — the heart of the system.
-// Register For Course carries the five include/extend checks from the use
-// case diagram. They are five pure functions, run in the diagram's order:
-//   checkHold → checkCompleted → checkTimeConflict → checkCreditLimit → checkCapacity
-// Each returns { ok: true } or { ok: false, code, reason }. registerCourse()
-// stops at the first failure so the student sees exactly why.
-// No DOM here — everything takes and returns plain state, so the checks are
-// testable on their own and the admin's force-enroll can skip them by choice.
+// validation.js - the rules of the system.
+//
+// When a student presses Register we run five checks, always in the same
+// order (the order of the use case diagram):
+//     1. hold  2. already completed  3. time conflict  4. credit limit  5. capacity
+// The first check that fails stops everything and its reason is shown.
+//
+// Every check returns an object:
+//     { ok: true }                                  - the check passed
+//     { ok: false, code: "HOLD", reason: "..." }    - the check failed, and why
+// Nothing here touches the page. These functions only look at the data and
+// change the data. (The page files show the results.)
+//
+// Needs data.js and store.js to be loaded first.
 
-import { byId, enrolledCount } from "./store.js";
-import { GRADE_POINTS } from "./data/enrollments.js";
 
-export function checkHold(state, studentId) {
-  const hold = state.holds.find((h) => h.studentId === studentId);
-  if (hold) {
+// ---------- the five checks ----------
+
+// CHECK 1: does the student have a hold on their record?
+function checkHold(state, studentId) {
+  var hold = findHold(state, studentId);
+  if (hold !== null) {
     return {
       ok: false,
       code: "HOLD",
-      reason: `Registration is blocked by a hold on your record: ${hold.reason}`,
+      reason: "Registration is blocked by a hold on your record: " + hold.reason
     };
   }
   return { ok: true };
 }
 
-export function checkCompleted(state, studentId, courseId) {
-  const course = byId(state.courses, courseId);
-  const done = state.completed.find(
-    (c) => c.studentId === studentId && c.courseId === courseId
-  );
-  if (done) {
-    return {
-      ok: false,
-      code: "COMPLETED",
-      reason: `You already completed ${course.code} — ${course.title} with grade ${done.grade}.`,
-    };
+// CHECK 2: has the student already passed this course?
+function checkCompleted(state, studentId, courseId) {
+  for (var i = 0; i < state.completed.length; i++) {
+    var row = state.completed[i];
+    if (row.studentId === studentId && row.courseId === courseId) {
+      var course = findById(state.courses, courseId);
+      return {
+        ok: false,
+        code: "COMPLETED",
+        reason: "You already completed " + course.code + " - " + course.title + " with grade " + row.grade + "."
+      };
+    }
   }
   return { ok: true };
 }
 
-function overlaps(a, b) {
-  return a.days.some((d) => b.days.includes(d)) && a.start < b.end && b.start < a.end;
+// Helper for check 3: do two sections overlap in time?
+// They overlap if they share a day AND one starts before the other ends.
+function sectionsOverlap(a, b) {
+  var shareDay = false;
+  for (var i = 0; i < a.days.length; i++) {
+    if (b.days.indexOf(a.days[i]) !== -1) {
+      shareDay = true;
+    }
+  }
+  if (shareDay === false) {
+    return false;
+  }
+  return a.start < b.end && b.start < a.end;
 }
 
-export function checkTimeConflict(state, studentId, sectionId) {
-  const target = byId(state.sections, sectionId);
-  const mine = state.enrollments
-    .filter((e) => e.studentId === studentId)
-    .map((e) => byId(state.sections, e.sectionId))
-    .filter(Boolean);
-  const hit = mine.find((s) => overlaps(s, target));
-  if (hit) {
-    const course = byId(state.courses, hit.courseId);
-    return {
-      ok: false,
-      code: "CONFLICT",
-      reason: `Time conflict with ${course.code} (${hit.days.join("/")} ${fmt(hit.start)}–${fmt(hit.end)}).`,
-    };
+// CHECK 3: does the new section clash with a section the student already has?
+function checkTimeConflict(state, studentId, sectionId) {
+  var target = findById(state.sections, sectionId);
+  var mine = getStudentSections(state, studentId);
+  for (var i = 0; i < mine.length; i++) {
+    if (sectionsOverlap(mine[i], target)) {
+      var course = findById(state.courses, mine[i].courseId);
+      return {
+        ok: false,
+        code: "CONFLICT",
+        reason: "Time conflict with " + course.code + " (" + mine[i].days.join("/") + " " +
+          formatTime(mine[i].start) + " to " + formatTime(mine[i].end) + ")."
+      };
+    }
   }
   return { ok: true };
 }
 
-export function registeredHours(state, studentId) {
-  return state.enrollments
-    .filter((e) => e.studentId === studentId)
-    .map((e) => byId(state.sections, e.sectionId))
-    .filter(Boolean)
-    .reduce((sum, s) => sum + byId(state.courses, s.courseId).credits, 0);
+// Helper for check 4: the credit hours the student is registered in now.
+function registeredHours(state, studentId) {
+  var mine = getStudentSections(state, studentId);
+  var total = 0;
+  for (var i = 0; i < mine.length; i++) {
+    var course = findById(state.courses, mine[i].courseId);
+    total = total + course.credits;
+  }
+  return total;
 }
 
-export function checkCreditLimit(state, studentId, courseId) {
-  const student = byId(state.users, studentId);
-  const course = byId(state.courses, courseId);
-  const current = registeredHours(state, studentId);
-  if (current + course.credits > student.creditLimit) {
+// CHECK 4: would the new course push the student over their credit limit?
+function checkCreditLimit(state, studentId, courseId) {
+  var student = findById(state.users, studentId);
+  var course = findById(state.courses, courseId);
+  var current = registeredHours(state, studentId);
+  var afterwards = current + course.credits;
+  if (afterwards > student.creditLimit) {
     return {
       ok: false,
       code: "LIMIT",
-      reason: `${course.code} is ${course.credits} credit hours; you have ${current} of your ${student.creditLimit}-hour limit, so this would take you to ${current + course.credits}.`,
+      reason: course.code + " is " + course.credits + " credit hours. You have " + current +
+        " of your " + student.creditLimit + "-hour limit, so this would take you to " + afterwards + "."
     };
   }
   return { ok: true };
 }
 
-export function checkCapacity(state, sectionId) {
-  const section = byId(state.sections, sectionId);
-  const taken = enrolledCount(state, sectionId);
+// CHECK 5: is there a free seat?
+function checkCapacity(state, sectionId) {
+  var section = findById(state.sections, sectionId);
+  var taken = countEnrolled(state, sectionId);
   if (taken >= section.capacity) {
     return {
       ok: false,
       code: "FULL",
-      reason: `This section is full (${taken}/${section.capacity}). You can join its waitlist.`,
+      reason: "This section is full (" + taken + "/" + section.capacity + "). You can join its waitlist."
     };
   }
   return { ok: true };
 }
 
-// The five checks in the diagram's order.
-const CHECKS = [
-  (state, studentId, section) => checkHold(state, studentId),
-  (state, studentId, section) => checkCompleted(state, studentId, section.courseId),
-  (state, studentId, section) => checkTimeConflict(state, studentId, section.id),
-  (state, studentId, section) => checkCreditLimit(state, studentId, section.courseId),
-  (state, studentId, section) => checkCapacity(state, section.id),
-];
 
-// Every check except capacity — used when a waitlisted student's seat comes
-// up, since a full section is exactly why they queued.
-const ELIGIBILITY_CHECKS = CHECKS.slice(0, 4);
+// ---------- running the checks in order ----------
 
-export function registerCourse(state, studentId, sectionId) {
-  const section = byId(state.sections, sectionId);
-  if (!section) return { ok: false, code: "MISSING", reason: "Section not found." };
-  if (state.enrollments.some((e) => e.studentId === studentId && e.sectionId === sectionId)) {
-    return { ok: false, code: "DUPLICATE", reason: "You are already registered in this section." };
-  }
-  for (const check of CHECKS) {
-    const r = check(state, studentId, section);
-    if (!r.ok) return r;
-  }
-  state.enrollments.push({ studentId, sectionId });
-  // If the student had queued for this section, leave the waitlist.
-  state.waitlists = state.waitlists.filter(
-    (w) => !(w.sectionId === sectionId && w.studentId === studentId)
-  );
-  const course = byId(state.courses, section.courseId);
-  return { ok: true, code: "REGISTERED", reason: `Registered in ${course.code} — ${course.title}.` };
+// Runs checks 1 to 4 (everything except capacity).
+// Returns { ok: true } or the first failure.
+// Used when joining a waitlist: the section is full on purpose, so only
+// the other four checks matter.
+function runEligibilityChecks(state, studentId, section) {
+  var result = checkHold(state, studentId);
+  if (result.ok === false) { return result; }
+
+  result = checkCompleted(state, studentId, section.courseId);
+  if (result.ok === false) { return result; }
+
+  result = checkTimeConflict(state, studentId, section.id);
+  if (result.ok === false) { return result; }
+
+  result = checkCreditLimit(state, studentId, section.courseId);
+  if (result.ok === false) { return result; }
+
+  return { ok: true };
 }
 
-export function dropCourse(state, studentId, sectionId) {
-  const before = state.enrollments.length;
-  state.enrollments = state.enrollments.filter(
-    (e) => !(e.studentId === studentId && e.sectionId === sectionId)
-  );
-  if (state.enrollments.length === before) {
+// Runs all five checks: the four above, then capacity.
+function runAllChecks(state, studentId, section) {
+  var result = runEligibilityChecks(state, studentId, section);
+  if (result.ok === false) { return result; }
+  return checkCapacity(state, section.id);
+}
+
+
+// ---------- small "remove from list" helpers ----------
+// To remove something from a list we build a new list that keeps
+// everything except the unwanted item.
+
+function removeEnrollment(state, studentId, sectionId) {
+  var kept = [];
+  for (var i = 0; i < state.enrollments.length; i++) {
+    var e = state.enrollments[i];
+    if (!(e.studentId === studentId && e.sectionId === sectionId)) {
+      kept.push(e);
+    }
+  }
+  state.enrollments = kept;
+}
+
+function removeFromWaitlist(state, studentId, sectionId) {
+  var kept = [];
+  for (var i = 0; i < state.waitlists.length; i++) {
+    var w = state.waitlists[i];
+    if (!(w.studentId === studentId && w.sectionId === sectionId)) {
+      kept.push(w);
+    }
+  }
+  state.waitlists = kept;
+}
+
+
+// ---------- student actions ----------
+
+// REGISTER: run the five checks. If all pass, add the enrollment.
+function registerCourse(state, studentId, sectionId) {
+  var section = findById(state.sections, sectionId);
+  if (section === null) {
+    return { ok: false, code: "MISSING", reason: "Section not found." };
+  }
+  if (isEnrolled(state, studentId, sectionId)) {
+    return { ok: false, code: "DUPLICATE", reason: "You are already registered in this section." };
+  }
+
+  var result = runAllChecks(state, studentId, section);
+  if (result.ok === false) {
+    return result;
+  }
+
+  state.enrollments.push({ studentId: studentId, sectionId: sectionId, at: new Date().toISOString() });
+  // If the student was waiting for this section, they leave the waitlist.
+  removeFromWaitlist(state, studentId, sectionId);
+
+  var course = findById(state.courses, section.courseId);
+  return { ok: true, code: "REGISTERED", reason: "Registered in " + course.code + " - " + course.title + "." };
+}
+
+// DROP: remove the enrollment, then offer the free seat to the waitlist.
+function dropCourse(state, studentId, sectionId) {
+  if (isEnrolled(state, studentId, sectionId) === false) {
     return { ok: false, code: "NOT_ENROLLED", reason: "You are not registered in this section." };
   }
-  const promotion = promoteFromWaitlist(state, sectionId);
-  const course = byId(state.courses, byId(state.sections, sectionId).courseId);
-  return { ok: true, code: "DROPPED", reason: `Dropped ${course.code}. The seat is free.`, promotion };
+  removeEnrollment(state, studentId, sectionId);
+
+  var promotion = promoteFromWaitlist(state, sectionId);
+  var section = findById(state.sections, sectionId);
+  var course = findById(state.courses, section.courseId);
+  return { ok: true, code: "DROPPED", reason: "Dropped " + course.code + ". The seat is free.", promotion: promotion };
 }
 
-export function joinWaitlist(state, studentId, sectionId) {
-  const section = byId(state.sections, sectionId);
-  if (!section) return { ok: false, code: "MISSING", reason: "Section not found." };
-  if (state.enrollments.some((e) => e.studentId === studentId && e.sectionId === sectionId)) {
+// JOIN WAITLIST: allowed only if the student passes checks 1 to 4.
+function joinWaitlist(state, studentId, sectionId) {
+  var section = findById(state.sections, sectionId);
+  if (section === null) {
+    return { ok: false, code: "MISSING", reason: "Section not found." };
+  }
+  if (isEnrolled(state, studentId, sectionId)) {
     return { ok: false, code: "DUPLICATE", reason: "You are already registered in this section." };
   }
-  if (state.waitlists.some((w) => w.sectionId === sectionId && w.studentId === studentId)) {
+  if (waitlistPosition(state, sectionId, studentId) !== null) {
     return { ok: false, code: "QUEUED", reason: "You are already on this waitlist." };
   }
-  // Only students who would be eligible — apart from the full seats — may queue.
-  for (const check of ELIGIBILITY_CHECKS) {
-    const r = check(state, studentId, section);
-    if (!r.ok) return r;
+
+  var result = runEligibilityChecks(state, studentId, section);
+  if (result.ok === false) {
+    return result;
   }
-  state.waitlists.push({ sectionId, studentId, at: new Date().toISOString() });
-  const position = state.waitlists.filter((w) => w.sectionId === sectionId).length;
-  return { ok: true, code: "WAITLISTED", reason: `You are #${position} on the waitlist.`, position };
+
+  state.waitlists.push({ sectionId: sectionId, studentId: studentId, at: new Date().toISOString() });
+  var position = getWaitlist(state, sectionId).length;
+  return { ok: true, code: "WAITLISTED", reason: "You are #" + position + " on the waitlist.", position: position };
 }
 
-export function leaveWaitlist(state, studentId, sectionId) {
-  state.waitlists = state.waitlists.filter(
-    (w) => !(w.sectionId === sectionId && w.studentId === studentId)
-  );
+// Check that a course form is filled in correctly (activity diagram
+// "Add / update course: Data valid?"). Returns "" when fine, or the error text.
+function checkCourseData(code, title, credits, instructor) {
+  if (code === "" || title === "" || instructor === "") {
+    return "Fill in the code, title and instructor.";
+  }
+  if (isNaN(credits) || credits < 1 || credits > 6) {
+    return "Credit hours must be a number from 1 to 6.";
+  }
+  return "";
+}
+
+// LEAVE WAITLIST
+function leaveWaitlist(state, studentId, sectionId) {
+  removeFromWaitlist(state, studentId, sectionId);
   return { ok: true, code: "LEFT", reason: "Removed from the waitlist." };
 }
 
-// When a seat frees, the next student in line is NOT promoted blindly:
-// their hold, completed courses, conflicts and credit limit may all have
-// changed since they queued. Re-run every check except capacity, skip anyone
-// who no longer qualifies, and keep walking until someone passes or the
-// list runs out.
-export function promoteFromWaitlist(state, sectionId) {
-  const section = byId(state.sections, sectionId);
-  if (!section) return { promoted: [], skipped: [] };
-  const promoted = [];
-  const skipped = [];
+// WAITLIST PROMOTION: called when a seat becomes free (a student dropped,
+// or the admin raised the capacity).
+// We do NOT just seat the first person blindly. Since they queued, they
+// may have got a hold, or a clashing course, or hit the credit limit. So we
+// run checks 1 to 4 again for the person at the front:
+//     - passes  -> they get the seat
+//     - fails   -> they are skipped (removed from the queue, reason saved)
+// and we move on to the next person, until the seats are full or the queue is empty.
+// Returns two lists: who was promoted and who was skipped.
+function promoteFromWaitlist(state, sectionId) {
+  var section = findById(state.sections, sectionId);
+  var promoted = [];
+  var skipped = [];
+  if (section === null) {
+    return { promoted: promoted, skipped: skipped };
+  }
 
-  while (enrolledCount(state, sectionId) < section.capacity) {
-    const queue = state.waitlists.filter((w) => w.sectionId === sectionId);
-    if (queue.length === 0) break;
-    const next = queue[0];
-    let blocker = null;
-    for (const check of ELIGIBILITY_CHECKS) {
-      const r = check(state, next.studentId, section);
-      if (!r.ok) {
-        blocker = r;
-        break;
-      }
+  // Keep going while there is a free seat.
+  while (countEnrolled(state, sectionId) < section.capacity) {
+    var queue = getWaitlist(state, sectionId);
+    if (queue.length === 0) {
+      break; // nobody is waiting, stop the loop
     }
-    // Either way the head of the queue leaves it: enrolled if eligible,
-    // skipped (with the reason kept) if not.
-    state.waitlists = state.waitlists.filter((w) => w !== next);
-    if (blocker) {
-      skipped.push({ studentId: next.studentId, reason: blocker.reason, code: blocker.code });
-    } else {
-      state.enrollments.push({ studentId: next.studentId, sectionId });
+    var next = queue[0];
+    var result = runEligibilityChecks(state, next.studentId, section);
+
+    // Either way, the person at the front leaves the queue.
+    removeFromWaitlist(state, next.studentId, sectionId);
+
+    if (result.ok) {
+      state.enrollments.push({ studentId: next.studentId, sectionId: sectionId, at: new Date().toISOString() });
       promoted.push({ studentId: next.studentId });
+      // Activity diagram "Drop a course": register the student and notify them.
+      var promotedCourse = findById(state.courses, section.courseId);
+      addNotification(state, next.studentId, "A seat opened in " + promotedCourse.code + " - " + promotedCourse.title + ". You were moved from the waitlist and registered.");
+    } else {
+      skipped.push({ studentId: next.studentId, reason: result.reason, code: result.code });
     }
   }
-  return { promoted, skipped };
+  return { promoted: promoted, skipped: skipped };
 }
 
-// ---------- admin operations ----------
 
-// Force-enroll skips every check deliberately, one by one — including
-// capacity, which is what "override" means on the diagram.
-export function forceEnroll(state, studentId, sectionId) {
-  if (state.enrollments.some((e) => e.studentId === studentId && e.sectionId === sectionId)) {
+// ---------- admin actions ----------
+
+// FORCE ENROLL (override): the admin adds a student and skips every check
+// on purpose, including capacity.
+function forceEnroll(state, studentId, sectionId) {
+  if (isEnrolled(state, studentId, sectionId)) {
     return { ok: false, code: "DUPLICATE", reason: "Already enrolled in this section." };
   }
-  state.enrollments.push({ studentId, sectionId });
-  state.waitlists = state.waitlists.filter(
-    (w) => !(w.sectionId === sectionId && w.studentId === studentId)
-  );
-  const section = byId(state.sections, sectionId);
-  const course = byId(state.courses, section.courseId);
-  return { ok: true, code: "FORCED", reason: `Force-enrolled in ${course.code} (all checks skipped).` };
+  state.enrollments.push({ studentId: studentId, sectionId: sectionId, at: new Date().toISOString() });
+  removeFromWaitlist(state, studentId, sectionId);
+
+  var section = findById(state.sections, sectionId);
+  var course = findById(state.courses, section.courseId);
+  return { ok: true, code: "FORCED", reason: "Force-enrolled in " + course.code + " (all checks skipped)." };
 }
 
-// Delete Course includes Remove From Schedules & Waitlist on the diagram,
-// so both are cleaned before the course disappears.
-export function deleteCourse(state, courseId) {
-  const sectionIds = state.sections.filter((s) => s.courseId === courseId).map((s) => s.id);
-  const removedEnrollments = state.enrollments.filter((e) => sectionIds.includes(e.sectionId)).length;
-  const removedWaitlists = state.waitlists.filter((w) => sectionIds.includes(w.sectionId)).length;
+// DELETE COURSE: first remove the course from every schedule and waitlist,
+// then remove its sections, then the course itself.
+function deleteCourse(state, courseId) {
+  var courseSections = getCourseSections(state, courseId);
 
-  state.enrollments = state.enrollments.filter((e) => !sectionIds.includes(e.sectionId));
-  state.waitlists = state.waitlists.filter((w) => !sectionIds.includes(w.sectionId));
-  state.sections = state.sections.filter((s) => s.courseId !== courseId);
-  state.courses = state.courses.filter((c) => c.id !== courseId);
+  var removedEnrollments = 0;
+  var removedWaitlists = 0;
+  var keptEnrollments = [];
+  var keptWaitlists = [];
+  var keptSections = [];
+  var keptCourses = [];
+  var i;
+
+  for (i = 0; i < state.enrollments.length; i++) {
+    if (sectionIsInList(courseSections, state.enrollments[i].sectionId)) {
+      removedEnrollments = removedEnrollments + 1;
+    } else {
+      keptEnrollments.push(state.enrollments[i]);
+    }
+  }
+  for (i = 0; i < state.waitlists.length; i++) {
+    if (sectionIsInList(courseSections, state.waitlists[i].sectionId)) {
+      removedWaitlists = removedWaitlists + 1;
+    } else {
+      keptWaitlists.push(state.waitlists[i]);
+    }
+  }
+  for (i = 0; i < state.sections.length; i++) {
+    if (state.sections[i].courseId !== courseId) {
+      keptSections.push(state.sections[i]);
+    }
+  }
+  for (i = 0; i < state.courses.length; i++) {
+    if (state.courses[i].id !== courseId) {
+      keptCourses.push(state.courses[i]);
+    }
+  }
+
+  state.enrollments = keptEnrollments;
+  state.waitlists = keptWaitlists;
+  state.sections = keptSections;
+  state.courses = keptCourses;
 
   return {
     ok: true,
     code: "DELETED",
-    reason: `Course deleted. Removed from ${removedEnrollments} schedule(s) and ${removedWaitlists} waitlist entr${removedWaitlists === 1 ? "y" : "ies"}.`,
-    removedEnrollments,
-    removedWaitlists,
+    reason: "Course deleted. Removed from " + removedEnrollments + " schedule(s) and " + removedWaitlists + " waitlist entry(ies)."
   };
 }
 
-export function adjustCapacity(state, sectionId, newCapacity) {
-  const section = byId(state.sections, sectionId);
-  section.capacity = Math.max(0, Number(newCapacity) || 0);
-  const promotion = promoteFromWaitlist(state, sectionId);
-  return { ok: true, code: "CAPACITY", reason: `Capacity set to ${section.capacity}.`, promotion };
-}
-
-// ---------- records ----------
-
-export function gpa(state, studentId) {
-  const rows = state.completed.filter((c) => c.studentId === studentId);
-  let points = 0;
-  let hours = 0;
-  for (const row of rows) {
-    const course = byId(state.courses, row.courseId);
-    const credits = course ? course.credits : 3;
-    points += (GRADE_POINTS[row.grade] ?? 0) * credits;
-    hours += credits;
+// Helper for deleteCourse: is this section id in a list of sections?
+function sectionIsInList(sectionList, sectionId) {
+  for (var i = 0; i < sectionList.length; i++) {
+    if (sectionList[i].id === sectionId) {
+      return true;
+    }
   }
-  return hours === 0 ? 0 : Math.round((points / hours) * 100) / 100;
+  return false;
 }
 
-export function finishedHours(state, studentId) {
-  return state.completed
-    .filter((c) => c.studentId === studentId)
-    .reduce((sum, c) => sum + (byId(state.courses, c.courseId)?.credits ?? 3), 0);
+// CHANGE CAPACITY: set a new number of seats. More seats can mean waiting
+// students get in, so run the promotion.
+function adjustCapacity(state, sectionId, newCapacity) {
+  var section = findById(state.sections, sectionId);
+  var number = Number(newCapacity);
+  if (isNaN(number) || number < 0) {
+    number = 0;
+  }
+  section.capacity = number;
+  var promotion = promoteFromWaitlist(state, sectionId);
+  return { ok: true, code: "CAPACITY", reason: "Capacity set to " + number + ".", promotion: promotion };
 }
 
-function fmt(mins) {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  const ampm = h < 12 ? "AM" : "PM";
-  const hr = h % 12 === 0 ? 12 : h % 12;
-  return `${hr}:${String(m).padStart(2, "0")} ${ampm}`;
+
+// ---------- student records ----------
+
+// GPA = (sum of grade points x credit hours) / (sum of credit hours).
+// GRADE_POINTS (in data.js) says how many points each letter is worth.
+function calculateGpa(state, studentId) {
+  var points = 0;
+  var hours = 0;
+  for (var i = 0; i < state.completed.length; i++) {
+    var row = state.completed[i];
+    if (row.studentId === studentId) {
+      var course = findById(state.courses, row.courseId);
+      var credits = 3; // if the course was deleted, assume 3 hours
+      if (course !== null) {
+        credits = course.credits;
+      }
+      points = points + GRADE_POINTS[row.grade] * credits;
+      hours = hours + credits;
+    }
+  }
+  if (hours === 0) {
+    return 0;
+  }
+  return Math.round((points / hours) * 100) / 100; // keep 2 decimals
+}
+
+// Total credit hours of the courses the student already passed.
+function finishedHours(state, studentId) {
+  var total = 0;
+  for (var i = 0; i < state.completed.length; i++) {
+    var row = state.completed[i];
+    if (row.studentId === studentId) {
+      var course = findById(state.courses, row.courseId);
+      if (course !== null) {
+        total = total + course.credits;
+      } else {
+        total = total + 3;
+      }
+    }
+  }
+  return total;
+}
+
+// Turns the result of promoteFromWaitlist into a sentence for the screen.
+function describePromotion(state, promotion) {
+  var text = "";
+  var i;
+  for (i = 0; i < promotion.promoted.length; i++) {
+    var student = findById(state.users, promotion.promoted[i].studentId);
+    text = text + " " + student.name + " was promoted from the waitlist into the freed seat.";
+  }
+  for (i = 0; i < promotion.skipped.length; i++) {
+    var skippedStudent = findById(state.users, promotion.skipped[i].studentId);
+    text = text + " " + skippedStudent.name + " was skipped on the waitlist: " + promotion.skipped[i].reason;
+  }
+  return text;
 }

@@ -1,29 +1,25 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SCRS — Weekly timetable</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23fd105e'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="css/tokens.css" />
-    <link rel="stylesheet" href="css/base.css" />
-    <link rel="stylesheet" href="css/components.css" />
+    <title>SCRS - Weekly timetable</title>
+    <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
     <div id="nav"></div>
 
-    <main class="page page-wide">
-      <h1 class="page-title rise">Weekly timetable</h1>
-      <p class="page-sub rise" style="--delay:.05s">Your registered sections, Sunday to Saturday.</p>
-
-      <div class="tt-wrap rise" style="--delay:.1s">
-        <div class="tt" id="tt"></div>
-      </div>
+    <main class="page">
+      <h1 class="page-title">Weekly timetable</h1>
+      <p class="page-sub">Your registered sections, Sunday to Saturday.</p>
+      <div class="tt-wrap" id="tt"></div>
       <div class="row" id="tt-note" style="margin-top:12px"></div>
-
       <div id="foot"></div>
     </main>
 
-    <script type="module" src="js/ui/timetable.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/nav.js"></script>
+    <script src="js/timetable.js"></script>
   </body>
 </html>

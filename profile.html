@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SCRS — Profile</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23fd105e'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="css/tokens.css" />
-    <link rel="stylesheet" href="css/base.css" />
-    <link rel="stylesheet" href="css/components.css" />
+    <title>SCRS - Profile</title>
+    <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
     <div id="nav"></div>
 
-    <main class="page page-wide">
-      <div class="stack" id="profile" style="gap:16px"></div>
-
+    <main class="page">
+      <div id="profile"></div>
       <div id="foot"></div>
     </main>
 
-    <script type="module" src="js/ui/profile.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/nav.js"></script>
+    <script src="js/profile.js"></script>
   </body>
 </html>
