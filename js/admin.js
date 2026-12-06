@@ -309,12 +309,18 @@ function holdsTabHtml() {
   var html = '<div class="stack">';
 
   // --- active holds ---
+  var activeHolds = [];
+  for (var a = 0; a < state.holds.length; a++) {
+    if (state.holds[a].isActive !== false) {
+      activeHolds.push(state.holds[a]);
+    }
+  }
   html = html + '<div class="card"><h3>Active holds</h3>';
-  if (state.holds.length === 0) {
+  if (activeHolds.length === 0) {
     html = html + '<p class="empty">No holds. Every student can register.</p>';
   }
-  for (var i = 0; i < state.holds.length; i++) {
-    var h = state.holds[i];
+  for (var i = 0; i < activeHolds.length; i++) {
+    var h = activeHolds[i];
     var student = findById(state.users, h.studentId);
     html = html + '<div class="list-row"><div class="grow">';
     html = html + '<div class="t">' + student.name + ' - ' + h.type + ' hold</div><div class="s">' + h.reason + '</div></div>';
@@ -462,7 +468,8 @@ function onSaveCourse(event) {
     credits: Number(field("f-credits")),
     instructor: field("f-instructor").trim(),
     description: field("f-description").trim(),
-    prerequisites: prereq
+    prerequisites: prereq,
+    semester: state.term
   });
   editingCourseId = code; // open the editor so a section can be added
   done(code + " added. Add a section so students can register.", "ok");
@@ -503,6 +510,7 @@ function onAddSection(event) {
     room: field("s-room").trim(),
     instructor: course.instructor,
     capacity: Number(field("s-capacity")),
+    enrolledCount: 0,
     term: state.term
   });
   done("Section " + number + " added to " + editingCourseId + ".", "ok");
@@ -550,13 +558,13 @@ function onForceEnroll(event) {
 }
 
 function onRemoveHold(studentId) {
-  var kept = [];
+  // The hold row stays in the list with isActive set to false, so the record
+  // still shows the hold was placed (Hold.isActive in the class diagram).
   for (var i = 0; i < state.holds.length; i++) {
-    if (state.holds[i].studentId !== studentId) {
-      kept.push(state.holds[i]);
+    if (state.holds[i].studentId === studentId) {
+      state.holds[i].isActive = false;
     }
   }
-  state.holds = kept;
   done("Hold removed. The student can register again.", "ok");
 }
 
@@ -568,11 +576,13 @@ function onPlaceHold(event) {
     return;
   }
   state.holds.push({
+    id: "h-" + Date.now(),
     studentId: studentId,
     type: field("hold-type"),
     reason: field("hold-reason").trim(),
     placedBy: user.id,
-    at: new Date().toISOString()
+    at: new Date().toISOString(),
+    isActive: true
   });
   var student = findById(state.users, studentId);
   done("Hold placed on " + student.name + ". Their registration is now blocked.", "ok");
