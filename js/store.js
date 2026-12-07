@@ -37,10 +37,83 @@ function loadState() {
   var saved = localStorage.getItem(STATE_KEY);
   if (saved === null) {
     var fresh = makeStartingState();
+    repairState(fresh);
     saveState(fresh);
     return fresh;
   }
-  return JSON.parse(saved);
+  return repairState(JSON.parse(saved));
+}
+
+// Fills in the fields the class diagram gives every record, for data that was
+// saved before those fields existed (an older browser copy of the database).
+// It also puts the stored seat counts and queue positions back in order.
+function repairState(state) {
+  var i;
+  if (!state.notifications) {
+    state.notifications = [];
+  }
+  for (i = 0; i < state.enrollments.length; i++) {
+    if (!state.enrollments[i].id) {
+      state.enrollments[i].id = "e-" + (i + 1);
+    }
+    if (!state.enrollments[i].status) {
+      state.enrollments[i].status = "confirmed";
+    }
+  }
+  for (i = 0; i < state.holds.length; i++) {
+    if (!state.holds[i].id) {
+      state.holds[i].id = "h-" + (i + 1);
+    }
+    if (state.holds[i].isActive === undefined) {
+      state.holds[i].isActive = true;
+    }
+  }
+  for (i = 0; i < state.waitlists.length; i++) {
+    if (!state.waitlists[i].id) {
+      state.waitlists[i].id = "w-" + (i + 1);
+    }
+  }
+  for (i = 0; i < state.courses.length; i++) {
+    if (!state.courses[i].semester) {
+      state.courses[i].semester = state.term;
+    }
+  }
+  syncAllSections(state);
+  return state;
+}
+
+// Brings one section's stored numbers back in line with the lists:
+// enrolledCount is how many confirmed enrollments it has, and the waitlist
+// entries are numbered 1, 2, 3 ... in queue order.
+// Call this after anything that changes enrollments or the queue.
+function syncSection(state, sectionId) {
+  var section = findById(state.sections, sectionId);
+  if (section === null) {
+    return;
+  }
+  var count = 0;
+  var i;
+  for (i = 0; i < state.enrollments.length; i++) {
+    if (state.enrollments[i].sectionId === sectionId && state.enrollments[i].status === "confirmed") {
+      count = count + 1;
+    }
+  }
+  section.enrolledCount = count;
+
+  var place = 0;
+  for (i = 0; i < state.waitlists.length; i++) {
+    if (state.waitlists[i].sectionId === sectionId) {
+      place = place + 1;
+      state.waitlists[i].position = place;
+    }
+  }
+}
+
+// The same for every section (used when the database is loaded).
+function syncAllSections(state) {
+  for (var i = 0; i < state.sections.length; i++) {
+    syncSection(state, state.sections[i].id);
+  }
 }
 
 // Writes the database back to localStorage. Call this after every change.
@@ -117,15 +190,18 @@ function findById(list, id) {
   return null;
 }
 
-// How many students are registered in a section.
+// How many students are registered in a section. The number is stored on the
+// section itself (Section.enrolledCount in the class diagram); syncSection
+// keeps it correct after every registration, drop or promotion.
 function countEnrolled(state, sectionId) {
-  var count = 0;
-  for (var i = 0; i < state.enrollments.length; i++) {
-    if (state.enrollments[i].sectionId === sectionId) {
-      count = count + 1;
-    }
+  var section = findById(state.sections, sectionId);
+  if (section === null) {
+    return 0;
   }
-  return count;
+  if (typeof section.enrolledCount !== "number") {
+    syncSection(state, sectionId);
+  }
+  return section.enrolledCount;
 }
 
 // How many free seats a section has left.
@@ -146,10 +222,15 @@ function getWaitlist(state, sectionId) {
 }
 
 // A student's place in a section's waitlist (1 = first). null if not queued.
+// The place is stored on the entry (Waitlist.position in the class diagram)
+// and syncSection renumbers the queue whenever it changes.
 function waitlistPosition(state, sectionId, studentId) {
   var queue = getWaitlist(state, sectionId);
   for (var i = 0; i < queue.length; i++) {
     if (queue[i].studentId === studentId) {
+      if (typeof queue[i].position === "number" && queue[i].position > 0) {
+        return queue[i].position;
+      }
       return i + 1;
     }
   }
@@ -157,10 +238,13 @@ function waitlistPosition(state, sectionId, studentId) {
 }
 
 // Is this student registered in this section?
+// Only a confirmed enrollment counts: a drop cancels the row (status
+// "cancelled") instead of throwing it away, so every question here asks for
+// the confirmed ones.
 function isEnrolled(state, studentId, sectionId) {
   for (var i = 0; i < state.enrollments.length; i++) {
     var e = state.enrollments[i];
-    if (e.studentId === studentId && e.sectionId === sectionId) {
+    if (e.studentId === studentId && e.sectionId === sectionId && e.status === "confirmed") {
       return true;
     }
   }
@@ -172,7 +256,7 @@ function getStudentSections(state, studentId) {
   var result = [];
   for (var i = 0; i < state.enrollments.length; i++) {
     var e = state.enrollments[i];
-    if (e.studentId === studentId) {
+    if (e.studentId === studentId && e.status === "confirmed") {
       var section = findById(state.sections, e.sectionId);
       if (section !== null) {
         result.push(section);
@@ -204,10 +288,12 @@ function getStudents(state) {
   return result;
 }
 
-// Finds the hold on a student's record, or null if there is none.
+// Finds the active hold on a student's record, or null if there is none.
+// Removing a hold sets isActive to false (Hold.isActive in the class diagram)
+// and leaves the row in place, so the record still shows it was placed.
 function findHold(state, studentId) {
   for (var i = 0; i < state.holds.length; i++) {
-    if (state.holds[i].studentId === studentId) {
+    if (state.holds[i].studentId === studentId && state.holds[i].isActive !== false) {
       return state.holds[i];
     }
   }

@@ -395,3 +395,46 @@ for (var c = 0; c < courses.length; c++) {
 for (var h = 0; h < holds.length; h++) {
   holds[h].type = "Financial";
 }
+
+// Hold.holdID and Hold.isActive: a hold keeps its own id and an active flag.
+// Removing a hold sets isActive to false instead of deleting the row.
+for (var h2 = 0; h2 < holds.length; h2++) {
+  holds[h2].id = "h-" + (h2 + 1);
+  holds[h2].isActive = true;
+}
+
+// Enrollment.enrollmentID and Enrollment.status: a new row is confirmed, and
+// dropping a course cancels the row (status "cancelled") instead of removing it.
+for (var en = 0; en < enrollments.length; en++) {
+  enrollments[en].id = "e-" + (en + 1);
+  enrollments[en].status = "confirmed";
+}
+
+// Waitlist.waitlistID and Waitlist.position: the id of the entry and its place
+// in that section's queue (1 = first). store.js renumbers them on every change.
+for (var wl = 0; wl < waitlists.length; wl++) {
+  waitlists[wl].id = "w-" + (wl + 1);
+  var wlPlace = 1;
+  for (var wlBefore = 0; wlBefore < wl; wlBefore++) {
+    if (waitlists[wlBefore].sectionId === waitlists[wl].sectionId) {
+      wlPlace = wlPlace + 1;
+    }
+  }
+  waitlists[wl].position = wlPlace;
+}
+
+// Section.enrolledCount: the stored number of students in each section.
+for (var sec = 0; sec < sections.length; sec++) {
+  var secCount = 0;
+  for (var secEn = 0; secEn < enrollments.length; secEn++) {
+    if (enrollments[secEn].sectionId === sections[sec].id && enrollments[secEn].status === "confirmed") {
+      secCount = secCount + 1;
+    }
+  }
+  sections[sec].enrolledCount = secCount;
+}
+
+// Course.semester: the term the catalogue entry belongs to.
+for (var cs = 0; cs < courses.length; cs++) {
+  courses[cs].semester = TERM;
+}

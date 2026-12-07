@@ -55,10 +55,11 @@ this.
 
 ## Diagrams
 
-- `diagrams/use-case-diagram.jpg` — actors and use cases.
+- `diagrams/use-case-diagram.pdf` — actors and use cases.
 - `diagrams/class-diagram.pdf` — classes, attributes, methods and relationships.
-- `diagrams/sequence-diagram.pdf` — message flow between objects over time.
-- `diagrams/activity-diagrams.pdf` — login, capacity and holds, add and delete course, search and filter, register, drop, profile and timetable.
+- `diagrams/sequence-diagram.pdf` — the three flows: registration, drop, and the admin adding or removing a student.
+- `diagrams/activity-diagrams.pdf` — nine flows: login, search and filter, course details, register, drop, profile, timetable, add and delete course, capacity and holds.
+- `diagrams/dfd.pdf` — the Level 1 data flow diagram: eight processes and five stores.
 
 ## Scope of the front end
 

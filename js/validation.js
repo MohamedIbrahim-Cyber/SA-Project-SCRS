@@ -151,19 +151,22 @@ function runAllChecks(state, studentId, section) {
 }
 
 
-// ---------- small "remove from list" helpers ----------
-// To remove something from a list we build a new list that keeps
-// everything except the unwanted item.
+// ---------- changing the lists ----------
+// Two different things happen here: an enrollment is cancelled (the row stays
+// in the list, marked "cancelled") and a waitlist entry is removed (the row
+// goes away, because the queue has no history to keep).
 
+// Cancelling an enrollment (Enrollment.cancel in the class diagram): the row
+// stays in the list with status "cancelled", so it keeps the date it was made
+// and the record still shows the course was taken once. Every question about
+// who is registered asks for the confirmed rows only.
 function removeEnrollment(state, studentId, sectionId) {
-  var kept = [];
   for (var i = 0; i < state.enrollments.length; i++) {
     var e = state.enrollments[i];
-    if (!(e.studentId === studentId && e.sectionId === sectionId)) {
-      kept.push(e);
+    if (e.studentId === studentId && e.sectionId === sectionId && e.status === "confirmed") {
+      e.status = "cancelled";
     }
   }
-  state.enrollments = kept;
 }
 
 function removeFromWaitlist(state, studentId, sectionId) {
@@ -180,7 +183,11 @@ function removeFromWaitlist(state, studentId, sectionId) {
 
 // ---------- student actions ----------
 
-// REGISTER: run the five checks. If all pass, add the enrollment.
+// REGISTER: run the five checks. There are three endings, the same three the
+// sequence diagram draws:
+//   all five pass       -> the enrollment is created
+//   only capacity fails -> the student joins the waitlist (not a refusal)
+//   anything else fails -> the reason comes back and nothing changes
 function registerCourse(state, studentId, sectionId) {
   var section = findById(state.sections, sectionId);
   if (section === null) {
@@ -191,28 +198,77 @@ function registerCourse(state, studentId, sectionId) {
   }
 
   var result = runAllChecks(state, studentId, section);
-  if (result.ok === false) {
+  if (result.ok === false && result.code !== "FULL") {
     return result;
   }
 
-  state.enrollments.push({ studentId: studentId, sectionId: sectionId, at: new Date().toISOString() });
+  var course = findById(state.courses, section.courseId);
+
+  // The only failed check is capacity: the student is eligible, the section is
+  // full, so they go into the queue and get a confirmation, not an error.
+  if (result.ok === false) {
+    var place = waitlistPosition(state, sectionId, studentId);
+    if (place === null) {
+      state.waitlists.push({
+        id: "w-" + Date.now(),
+        sectionId: sectionId,
+        studentId: studentId,
+        at: new Date().toISOString(),
+        position: 0
+      });
+      syncSection(state, sectionId);
+      place = waitlistPosition(state, sectionId, studentId);
+    }
+    return {
+      ok: true,
+      code: "WAITLISTED",
+      reason: course.code + " is full, so you are #" + place + " on its waitlist.",
+      position: place
+    };
+  }
+
+  state.enrollments.push({
+    id: "e-" + Date.now(),
+    studentId: studentId,
+    sectionId: sectionId,
+    at: new Date().toISOString(),
+    status: "confirmed"
+  });
   // If the student was waiting for this section, they leave the waitlist.
   removeFromWaitlist(state, studentId, sectionId);
+  syncSection(state, sectionId);
 
-  var course = findById(state.courses, section.courseId);
   return { ok: true, code: "REGISTERED", reason: "Registered in " + course.code + " - " + course.title + "." };
 }
 
 // DROP: remove the enrollment, then offer the free seat to the waitlist.
+// The sequence diagram draws three cases: not on the course at all (refused),
+// registered (the enrollment is cancelled and the seat is freed), and on the
+// waitlist only (the waitlist entry is removed).
 function dropCourse(state, studentId, sectionId) {
+  var section = findById(state.sections, sectionId);
+  if (section === null) {
+    return { ok: false, code: "MISSING", reason: "Section not found." };
+  }
+  var course = findById(state.courses, section.courseId);
+
   if (isEnrolled(state, studentId, sectionId) === false) {
+    if (waitlistPosition(state, sectionId, studentId) !== null) {
+      removeFromWaitlist(state, studentId, sectionId);
+      syncSection(state, sectionId);
+      return {
+        ok: true,
+        code: "LEFT_WAITLIST",
+        reason: "You were not registered, so you were removed from the waitlist for " + course.code + ".",
+        promotion: { promoted: [], skipped: [] }
+      };
+    }
     return { ok: false, code: "NOT_ENROLLED", reason: "You are not registered in this section." };
   }
-  removeEnrollment(state, studentId, sectionId);
 
+  removeEnrollment(state, studentId, sectionId);
   var promotion = promoteFromWaitlist(state, sectionId);
-  var section = findById(state.sections, sectionId);
-  var course = findById(state.courses, section.courseId);
+  syncSection(state, sectionId);
   return { ok: true, code: "DROPPED", reason: "Dropped " + course.code + ". The seat is free.", promotion: promotion };
 }
 
@@ -234,8 +290,9 @@ function joinWaitlist(state, studentId, sectionId) {
     return result;
   }
 
-  state.waitlists.push({ sectionId: sectionId, studentId: studentId, at: new Date().toISOString() });
-  var position = getWaitlist(state, sectionId).length;
+  state.waitlists.push({ id: "w-" + Date.now(), sectionId: sectionId, studentId: studentId, at: new Date().toISOString(), position: 0 });
+  syncSection(state, sectionId);
+  var position = waitlistPosition(state, sectionId, studentId);
   return { ok: true, code: "WAITLISTED", reason: "You are #" + position + " on the waitlist.", position: position };
 }
 
@@ -273,6 +330,9 @@ function promoteFromWaitlist(state, sectionId) {
   if (section === null) {
     return { promoted: promoted, skipped: skipped };
   }
+  // Bring the stored seat count up to date first: the caller has just removed
+  // an enrollment (or raised the capacity), and the loop below reads that number.
+  syncSection(state, sectionId);
 
   // Keep going while there is a free seat.
   while (countEnrolled(state, sectionId) < section.capacity) {
@@ -287,7 +347,13 @@ function promoteFromWaitlist(state, sectionId) {
     removeFromWaitlist(state, next.studentId, sectionId);
 
     if (result.ok) {
-      state.enrollments.push({ studentId: next.studentId, sectionId: sectionId, at: new Date().toISOString() });
+      state.enrollments.push({
+        id: "e-" + Date.now() + "-" + next.studentId,
+        studentId: next.studentId,
+        sectionId: sectionId,
+        at: new Date().toISOString(),
+        status: "confirmed"
+      });
       promoted.push({ studentId: next.studentId });
       // Activity diagram "Drop a course": register the student and notify them.
       var promotedCourse = findById(state.courses, section.courseId);
@@ -295,6 +361,8 @@ function promoteFromWaitlist(state, sectionId) {
     } else {
       skipped.push({ studentId: next.studentId, reason: result.reason, code: result.code });
     }
+    // The seat count and the queue numbers change on every pass of the loop.
+    syncSection(state, sectionId);
   }
   return { promoted: promoted, skipped: skipped };
 }
@@ -303,15 +371,27 @@ function promoteFromWaitlist(state, sectionId) {
 // ---------- admin actions ----------
 
 // FORCE ENROLL (override): the admin adds a student and skips every check
-// on purpose, including capacity.
+// on purpose, including capacity. The sequence diagram still validates the
+// student and the section first, so a wrong record comes back as a warning.
 function forceEnroll(state, studentId, sectionId) {
+  var student = findById(state.users, studentId);
+  var section = findById(state.sections, sectionId);
+  if (student === null || section === null) {
+    return { ok: false, code: "INVALID", reason: "That student or section is not in the system." };
+  }
   if (isEnrolled(state, studentId, sectionId)) {
     return { ok: false, code: "DUPLICATE", reason: "Already enrolled in this section." };
   }
-  state.enrollments.push({ studentId: studentId, sectionId: sectionId, at: new Date().toISOString() });
+  state.enrollments.push({
+    id: "e-" + Date.now(),
+    studentId: studentId,
+    sectionId: sectionId,
+    at: new Date().toISOString(),
+    status: "confirmed"
+  });
   removeFromWaitlist(state, studentId, sectionId);
+  syncSection(state, sectionId);
 
-  var section = findById(state.sections, sectionId);
   var course = findById(state.courses, section.courseId);
   return { ok: true, code: "FORCED", reason: "Force-enrolled in " + course.code + " (all checks skipped)." };
 }
@@ -331,7 +411,9 @@ function deleteCourse(state, courseId) {
 
   for (i = 0; i < state.enrollments.length; i++) {
     if (sectionIsInList(courseSections, state.enrollments[i].sectionId)) {
-      removedEnrollments = removedEnrollments + 1;
+      if (state.enrollments[i].status === "confirmed") {
+        removedEnrollments = removedEnrollments + 1;
+      }
     } else {
       keptEnrollments.push(state.enrollments[i]);
     }
@@ -386,6 +468,7 @@ function adjustCapacity(state, sectionId, newCapacity) {
   }
   section.capacity = number;
   var promotion = promoteFromWaitlist(state, sectionId);
+  syncSection(state, sectionId);
   return { ok: true, code: "CAPACITY", reason: "Capacity set to " + number + ".", promotion: promotion };
 }
 
